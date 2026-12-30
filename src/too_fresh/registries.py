@@ -96,3 +96,8 @@ class Registry:
         doc = self.fetch(f"https://rubygems.org/api/v2/rubygems/{urllib.parse.quote(name)}/versions/{urllib.parse.quote(number)}.json{query}", {})
         t = (doc or {}).get("version_created_at") or (doc or {}).get("created_at")
         return parse_time(t) if t else None
+
+    def _pub(self, name: str, version: str):
+        doc = self.fetch(f"https://pub.dev/api/packages/{urllib.parse.quote(name)}/versions/{urllib.parse.quote(version)}", {})
+        t = (doc or {}).get("published")
+        return parse_time(t) if t else None

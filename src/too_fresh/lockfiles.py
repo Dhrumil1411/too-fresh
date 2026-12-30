@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 @dataclass(frozen=True)
 class Dep:
-    ecosystem: str  # npm, pypi, crates, go, packagist, rubygems
+    ecosystem: str  # npm, pypi, crates, go, packagist, rubygems, pub
     name: str
     version: str
     source: str  # lockfile path it came from
@@ -248,6 +248,48 @@ def parse_gemfile_lock(path: Path) -> list[Dep]:
     return out
 
 
+def parse_pubspec_lock(path: Path) -> list[Dep]:
+    out: list[Dep] = []
+    in_packages = False
+    pkg: str | None = None
+    fields: dict[str, str] = {}
+
+    def flush() -> None:
+        if (
+            pkg
+            and fields.get("source") == "hosted"
+            and fields.get("version")
+            and urlsplit(fields.get("url", "")).hostname in {"pub.dev", "pub.dartlang.org"}
+        ):
+            out.append(Dep("pub", pkg, fields["version"], str(path)))
+
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].rstrip()
+        if not line:
+            continue
+        if not line[0].isspace():
+            if in_packages:
+                flush()
+                pkg, fields = None, {}
+            in_packages = line == "packages:"
+            continue
+        if not in_packages:
+            continue
+        m = re.match(r"^  (['\"]?)([A-Za-z0-9_.-]+)\1:\s*$", line)
+        if m:
+            flush()
+            pkg, fields = m.group(2), {}
+            continue
+        if pkg is None:
+            continue
+        m = re.match(r"^\s+(source|version|url):\s*(['\"]?)(.+?)\2\s*$", line)
+        if m:
+            fields[m.group(1)] = m.group(3)
+
+    flush()
+    return out
+
+
 PARSERS = {
     "package-lock.json": parse_package_lock,
     "npm-shrinkwrap.json": parse_package_lock,
@@ -262,6 +304,7 @@ PARSERS = {
     "composer.lock": parse_composer_lock,
     "Gemfile.lock": parse_gemfile_lock,
     "gems.locked": parse_gemfile_lock,
+    "pubspec.lock": parse_pubspec_lock,
 }
 
 
