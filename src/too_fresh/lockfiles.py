@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 @dataclass(frozen=True)
 class Dep:
-    ecosystem: str  # npm, pypi, crates, go, packagist, rubygems, pub
+    ecosystem: str  # npm, pypi, crates, go, packagist, rubygems, pub, hex
     name: str
     version: str
     source: str  # lockfile path it came from
@@ -290,6 +290,16 @@ def parse_pubspec_lock(path: Path) -> list[Dep]:
     return out
 
 
+def parse_mix_lock(path: Path) -> list[Dep]:
+    out: list[Dep] = []
+    pat = re.compile(r'^\s*"[^"]+":\s*\{:hex,\s*:([A-Za-z0-9_]+),\s*"([^"]+)",\s*.*"([^"]+)",\s*"[0-9a-f]+"\s*\},?\s*$')
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = pat.match(line)
+        if m and m.group(3) == "hexpm":
+            out.append(Dep("hex", m.group(1), m.group(2), str(path)))
+    return out
+
+
 PARSERS = {
     "package-lock.json": parse_package_lock,
     "npm-shrinkwrap.json": parse_package_lock,
@@ -305,6 +315,7 @@ PARSERS = {
     "Gemfile.lock": parse_gemfile_lock,
     "gems.locked": parse_gemfile_lock,
     "pubspec.lock": parse_pubspec_lock,
+    "mix.lock": parse_mix_lock,
 }
 
 

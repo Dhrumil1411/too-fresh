@@ -101,3 +101,11 @@ class Registry:
         doc = self.fetch(f"https://pub.dev/api/packages/{urllib.parse.quote(name)}/versions/{urllib.parse.quote(version)}", {})
         t = (doc or {}).get("published")
         return parse_time(t) if t else None
+
+    def _hex(self, name: str, version: str):
+        doc = self.fetch(
+            f"https://hex.pm/api/packages/{urllib.parse.quote(name)}/releases/{urllib.parse.quote(version)}",
+            {},
+        )
+        t = (doc or {}).get("inserted_at")
+        return parse_time(t) if t else None
