@@ -95,6 +95,10 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(names(lf.parse_composer_lock(FX / "composer.lock")), [
             ("packagist", "monolog/monolog", "3.7.0"), ("packagist", "phpunit/phpunit", "v11.4.3")])
 
+    def test_packages_lock_json(self):
+        self.assertEqual(names(lf.parse_packages_lock_json(FX / "packages.lock.json")), [
+            ("nuget", "Newtonsoft.Json", "13.0.3"), ("nuget", "Serilog", "4.0.1")])
+
     def test_pubspec_lock(self):
         self.assertEqual(names(lf.parse_pubspec_lock(FX / "pubspec.lock")), [
             ("pub", "collection", "1.18.0"), ("pub", "http", "1.2.2")])
@@ -166,6 +170,8 @@ class RegistryTests(unittest.TestCase):
             "https://crates.io/api/v1/crates/serde/1.0.210": {"version": {"created_at": "2024-09-06T20:00:00.123456+00:00"}},
             "https://proxy.golang.org/github.com/!burnt!sushi/toml/@v/v1.4.0.info": {"Time": "2024-06-07T13:24:40Z"},
             "https://pub.dev/api/packages/http/versions/1.2.2": {"published": "2024-07-16T20:09:47.863320Z"},
+            "https://api.nuget.org/v3/registration5-semver1/newtonsoft.json/13.0.3.json": {"published": "2023-03-08T07:09:06.123Z"},
+            "https://api.nuget.org/v3/registration5-semver1/unlisted.pkg/1.0.0.json": {"published": "1900-01-01T00:00:00+00:00"},
         })
         r = Registry(fetch)
         self.assertEqual(r.published("npm", "@scope/pkg", "2.0.0"), datetime(2026, 11, 17, 1, tzinfo=timezone.utc))
@@ -173,6 +179,8 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(r.published("crates", "serde", "1.0.210").year, 2024)
         self.assertEqual(r.published("go", "github.com/BurntSushi/toml", "v1.4.0").month, 6)
         self.assertEqual(r.published("pub", "http", "1.2.2"), datetime(2024, 7, 16, 20, 9, 47, 863320, tzinfo=timezone.utc))
+        self.assertEqual(r.published("nuget", "Newtonsoft.Json", "13.0.3"), datetime(2023, 3, 8, 7, 9, 6, 123000, tzinfo=timezone.utc))
+        self.assertIsNone(r.published("nuget", "Unlisted.Pkg", "1.0.0"))
         self.assertIsNone(r.published("npm", "missing", "1.0.0"))
 
     def test_packagist_minified_metadata(self):

@@ -101,3 +101,14 @@ class Registry:
         doc = self.fetch(f"https://pub.dev/api/packages/{urllib.parse.quote(name)}/versions/{urllib.parse.quote(version)}", {})
         t = (doc or {}).get("published")
         return parse_time(t) if t else None
+
+    def _nuget(self, name: str, version: str):
+        doc = self.fetch(
+            f"https://api.nuget.org/v3/registration5-semver1/{urllib.parse.quote(name.lower())}/{urllib.parse.quote(version.lower())}.json",
+            {},
+        )
+        t = (doc or {}).get("published")
+        if not t:
+            return None
+        dt = parse_time(t)
+        return None if dt.year <= 1900 else dt
