@@ -308,11 +308,17 @@ def parse_packages_lock_json(path: Path) -> list[Dep]:
 
 
 def parse_mix_lock(path: Path) -> list[Dep]:
+    # One entry per line. Hex 0.20+ writes {:hex, :name, "1.0.0", "inner", [:mix], [deps], "hexpm", "outer"};
+    # older lockfiles stop after the repo, or after the deps list (repo then means hexpm).
     out: list[Dep] = []
-    pat = re.compile(r'^\s*"[^"]+":\s*\{:hex,\s*:([A-Za-z0-9_]+),\s*"([^"]+)",\s*.*"([^"]+)",\s*"[0-9a-f]+"\s*\},?\s*$')
+    pat = re.compile(r'^\s*"[^"]+":\s*\{:hex,\s*:([A-Za-z0-9_]+),\s*"([^"]+)",(.*)\},?\s*$')
     for line in path.read_text(encoding="utf-8").splitlines():
         m = pat.match(line)
-        if m and m.group(3) == "hexpm":
+        if not m:
+            continue
+        tail = m.group(3)
+        after_deps = re.findall(r'"([^"]*)"', tail[tail.rfind("]") + 1 :])
+        if (after_deps[0] if after_deps else "hexpm") == "hexpm":
             out.append(Dep("hex", m.group(1), m.group(2), str(path)))
     return out
 
