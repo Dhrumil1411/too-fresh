@@ -102,6 +102,21 @@ class Registry:
         t = (doc or {}).get("published")
         return parse_time(t) if t else None
 
+    def _nuget(self, name: str, version: str):
+        # The semver2 hive also has SemVer 2.0.0 versions (like 8.0.0-preview.1.23110.8), which
+        # registration5-semver1 answers with a 404. It is always gzipped; http_json handles that.
+        # NuGet drops build metadata ("+sha") from its URLs.
+        number = version.split("+", 1)[0].lower()
+        doc = self.fetch(
+            f"https://api.nuget.org/v3/registration5-gz-semver2/{urllib.parse.quote(name.lower())}/{urllib.parse.quote(number)}.json",
+            {},
+        )
+        t = (doc or {}).get("published")
+        if not t:
+            return None
+        dt = parse_time(t)
+        return None if dt.year <= 1900 else dt
+
     def _hex(self, name: str, version: str):
         doc = self.fetch(
             f"https://hex.pm/api/packages/{urllib.parse.quote(name)}/releases/{urllib.parse.quote(version)}",

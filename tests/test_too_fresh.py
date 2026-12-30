@@ -95,6 +95,10 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(names(lf.parse_composer_lock(FX / "composer.lock")), [
             ("packagist", "monolog/monolog", "3.7.0"), ("packagist", "phpunit/phpunit", "v11.4.3")])
 
+    def test_packages_lock_json(self):
+        self.assertEqual(names(lf.parse_packages_lock_json(FX / "packages.lock.json")), [
+            ("nuget", "Newtonsoft.Json", "13.0.3"), ("nuget", "Serilog", "4.0.1")])
+
     def test_mix_lock(self):
         self.assertEqual(names(lf.parse_mix_lock(FX / "mix.lock")), [
             ("hex", "jason", "1.4.4"), ("hex", "plug", "1.16.1")])
@@ -170,6 +174,11 @@ class RegistryTests(unittest.TestCase):
             "https://crates.io/api/v1/crates/serde/1.0.210": {"version": {"created_at": "2024-09-06T20:00:00.123456+00:00"}},
             "https://proxy.golang.org/github.com/!burnt!sushi/toml/@v/v1.4.0.info": {"Time": "2024-06-07T13:24:40Z"},
             "https://pub.dev/api/packages/http/versions/1.2.2": {"published": "2024-07-16T20:09:47.863320Z"},
+            "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/13.0.3.json": {"published": "2023-03-08T07:09:06.123Z"},
+            "https://api.nuget.org/v3/registration5-gz-semver2/unlisted.pkg/1.0.0.json": {"published": "1900-01-01T00:00:00+00:00"},
+            "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.extensions.logging/8.0.0-preview.1.23110.8.json": {
+                "published": "2023-02-21T14:29:00.000+00:00"},
+            "https://api.nuget.org/v3/registration5-gz-semver2/some.pkg/2.1.0.json": {"published": "2024-05-01T00:00:00+00:00"},
             "https://hex.pm/api/packages/jason/releases/1.4.4": {"inserted_at": "2024-07-26T17:51:45.963093Z"},
         })
         r = Registry(fetch)
@@ -178,6 +187,11 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(r.published("crates", "serde", "1.0.210").year, 2024)
         self.assertEqual(r.published("go", "github.com/BurntSushi/toml", "v1.4.0").month, 6)
         self.assertEqual(r.published("pub", "http", "1.2.2"), datetime(2024, 7, 16, 20, 9, 47, 863320, tzinfo=timezone.utc))
+        self.assertEqual(r.published("nuget", "Newtonsoft.Json", "13.0.3"), datetime(2023, 3, 8, 7, 9, 6, 123000, tzinfo=timezone.utc))
+        self.assertIsNone(r.published("nuget", "Unlisted.Pkg", "1.0.0"))
+        # SemVer 2.0.0 versions are only in the semver2 hive; build metadata isn't part of the URL.
+        self.assertEqual(r.published("nuget", "Microsoft.Extensions.Logging", "8.0.0-preview.1.23110.8").year, 2023)
+        self.assertEqual(r.published("nuget", "Some.Pkg", "2.1.0+abc123").month, 5)
         self.assertEqual(r.published("hex", "jason", "1.4.4"), datetime(2024, 7, 26, 17, 51, 45, 963093, tzinfo=timezone.utc))
         self.assertIsNone(r.published("npm", "missing", "1.0.0"))
 
