@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 @dataclass(frozen=True)
 class Dep:
-    ecosystem: str  # npm, pypi, crates, go, packagist, rubygems, pub
+    ecosystem: str  # npm, pypi, crates, go, packagist, rubygems, pub, nuget
     name: str
     version: str
     source: str  # lockfile path it came from
@@ -290,6 +290,23 @@ def parse_pubspec_lock(path: Path) -> list[Dep]:
     return out
 
 
+def parse_packages_lock_json(path: Path) -> list[Dep]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    seen: set[tuple[str, str]] = set()
+    out: list[Dep] = []
+    for framework in (data.get("dependencies") or {}).values():
+        if not isinstance(framework, dict):
+            continue
+        for name, meta in framework.items():
+            if not isinstance(meta, dict) or meta.get("type") == "Project":
+                continue
+            version = meta.get("resolved", "")
+            if version and (name, version) not in seen:
+                seen.add((name, version))
+                out.append(Dep("nuget", name, version, str(path)))
+    return out
+
+
 PARSERS = {
     "package-lock.json": parse_package_lock,
     "npm-shrinkwrap.json": parse_package_lock,
@@ -305,6 +322,7 @@ PARSERS = {
     "Gemfile.lock": parse_gemfile_lock,
     "gems.locked": parse_gemfile_lock,
     "pubspec.lock": parse_pubspec_lock,
+    "packages.lock.json": parse_packages_lock_json,
 }
 
 
